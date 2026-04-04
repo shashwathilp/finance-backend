@@ -1,0 +1,450 @@
+@baseUrl = http://localhost:3000
+@adminEmail = admin@zorvyn.com
+@analystEmail = analyst@zorvyn.com
+@viewerEmail = viewer@zorvyn.com
+@password = password123
+
+# After login, paste the token value here (without "Bearer "):
+@token = PASTE_YOUR_JWT_TOKEN_HERE
+# ───────────────────────────────────────────────────────────────────────────
+# SECTION 0 — Health Check & API Index
+# ───────────────────────────────────────────────────────────────────────────
+
+### Server health check (no auth needed)
+GET {{baseUrl}}/health
+
+###
+
+### API index — lists all endpoints
+GET {{baseUrl}}/api
+
+###
+
+### View all roles and permissions (no auth needed — self-documenting API)
+GET {{baseUrl}}/api/roles
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# SECTION 1 — Authentication
+# ───────────────────────────────────────────────────────────────────────────
+
+### [PUBLIC] Register a new Viewer (default role)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "New User",
+  "email": "newuser2@example.com",
+  "password": "password123"
+}
+
+###
+
+### [ADMIN] Register a new Analyst (requires admin token)
+POST {{baseUrl}}/api/auth/admin/register
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "New Analyst",
+  "email": "newanalyst1@example.com",
+  "password": "password123",
+  "role": "ANALYST"
+}
+
+###
+
+### Login as Admin (copy token from response → paste into @token above)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{password}}"
+}
+
+###
+
+### Login as Analyst
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{analystEmail}}",
+  "password": "{{password}}"
+}
+
+###
+
+### Login as Viewer
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{viewerEmail}}",
+  "password": "{{password}}"
+}
+
+###
+
+### Get my profile (requires token)
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# SECTION 2 — User Management (Admin only)
+# ───────────────────────────────────────────────────────────────────────────
+
+### List all users
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{token}}
+
+###
+
+### List users filtered by role
+GET {{baseUrl}}/api/users?role=ANALYST
+Authorization: Bearer {{token}}
+
+###
+
+### List only active users
+GET {{baseUrl}}/api/users?isActive=true
+Authorization: Bearer {{token}}
+
+###
+
+### Search users by name or email
+GET {{baseUrl}}/api/users?search=priya
+Authorization: Bearer {{token}}
+
+###
+
+### Get user by ID
+GET {{baseUrl}}/api/users/2
+Authorization: Bearer {{token}}
+
+###
+
+### Update user role (Admin promoting Viewer to Analyst)
+PUT {{baseUrl}}/api/users/3
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "role": "ANALYST"
+}
+
+###
+
+### Deactivate a user
+PATCH {{baseUrl}}/api/users/3/deactivate
+Authorization: Bearer {{token}}
+
+###
+
+### Reactivate a user
+PATCH {{baseUrl}}/api/users/3/reactivate
+Authorization: Bearer {{token}}
+
+###
+
+# ─── ACCESS CONTROL TEST: Viewer trying to access user management ───────────
+### [SHOULD FAIL 403] Viewer cannot manage users — login as Viewer first
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{token}}
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# SECTION 3 — Accounts
+# ───────────────────────────────────────────────────────────────────────────
+
+### Create an account (Admin/Analyst)
+POST {{baseUrl}}/api/accounts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Marketing Budget",
+  "type": "EXPENSE",
+  "description": "Budget for marketing campaigns",
+  "currency": "INR"
+}
+
+###
+
+### List all accounts (with pagination)
+GET {{baseUrl}}/api/accounts?page=1&limit=10
+Authorization: Bearer {{token}}
+
+###
+
+### Filter accounts by type
+GET {{baseUrl}}/api/accounts?type=INCOME
+Authorization: Bearer {{token}}
+
+###
+
+### Get single account with balance and recent transactions
+GET {{baseUrl}}/api/accounts/1
+Authorization: Bearer {{token}}
+
+###
+
+### Update an account (Admin can update any; Analyst only own)
+PUT {{baseUrl}}/api/accounts/1
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "description": "Updated description for this account"
+}
+
+###
+
+### Delete an account (Admin only)
+### If it has transactions → soft delete (deactivates)
+### If empty → hard delete (permanently removed)
+DELETE {{baseUrl}}/api/accounts/5
+Authorization: Bearer {{token}}
+
+###
+
+### Reactivate a soft-deleted account (Admin only)
+PATCH {{baseUrl}}/api/accounts/5/reactivate
+Authorization: Bearer {{token}}
+
+###
+
+# ─── ACCESS CONTROL TEST: Viewer trying to create account ───────────────────
+### [SHOULD FAIL 403] Viewer cannot create accounts
+POST {{baseUrl}}/api/accounts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Viewer Attempt",
+  "type": "ASSET"
+}
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# SECTION 4 — Transactions
+# ───────────────────────────────────────────────────────────────────────────
+
+### Create a CREDIT transaction
+POST {{baseUrl}}/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "amount": 120000,
+  "type": "CREDIT",
+  "category": "Salary",
+  "description": "April 2026 salary",
+  "accountId": 1,
+  "date": "2026-04-01T00:00:00.000Z"
+}
+
+###
+
+### Create a DEBIT transaction
+POST {{baseUrl}}/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "amount": 25000,
+  "type": "DEBIT",
+  "category": "Rent",
+  "description": "April office rent",
+  "accountId": 2,
+  "date": "2026-04-01T00:00:00.000Z"
+}
+
+###
+
+### List all transactions (paginated)
+GET {{baseUrl}}/api/transactions?page=1&limit=10
+Authorization: Bearer {{token}}
+
+###
+
+### Filter: DEBIT transactions only
+GET {{baseUrl}}/api/transactions?type=DEBIT
+Authorization: Bearer {{token}}
+
+###
+
+### Filter: by category
+GET {{baseUrl}}/api/transactions?category=Salary
+Authorization: Bearer {{token}}
+
+###
+
+### Filter: by date range
+GET {{baseUrl}}/api/transactions?startDate=2026-01-01T00:00:00.000Z&endDate=2026-04-30T23:59:59.000Z
+Authorization: Bearer {{token}}
+
+###
+
+### Filter: by account
+GET {{baseUrl}}/api/transactions?accountId=1
+Authorization: Bearer {{token}}
+
+###
+
+### Search transactions
+GET {{baseUrl}}/api/transactions?search=rent
+Authorization: Bearer {{token}}
+
+###
+
+### Combined filters with sorting
+GET {{baseUrl}}/api/transactions?type=DEBIT&sortBy=amount&sortOrder=desc&page=1&limit=5
+Authorization: Bearer {{token}}
+
+###
+
+### Get a single transaction
+GET {{baseUrl}}/api/transactions/1
+Authorization: Bearer {{token}}
+
+###
+
+### Update a transaction (category, description, date only — NOT amount or type)
+PUT {{baseUrl}}/api/transactions/1
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "category": "Salary & Bonus",
+  "description": "April salary including performance bonus"
+}
+
+###
+
+### Delete (soft-delete) a transaction (Admin only)
+DELETE {{baseUrl}}/api/transactions/10
+Authorization: Bearer {{token}}
+
+###
+
+# ─── ACCESS CONTROL TEST ────────────────────────────────────────────────────
+### [SHOULD FAIL 403] Viewer cannot create transactions
+POST {{baseUrl}}/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "amount": 1000,
+  "type": "CREDIT",
+  "category": "Test",
+  "accountId": 1,
+  "date": "2026-04-01T00:00:00.000Z"
+}
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# SECTION 5 — Dashboard (accessible by ALL roles)
+# ───────────────────────────────────────────────────────────────────────────
+
+### Full dashboard — all data in one call (main dashboard endpoint)
+GET {{baseUrl}}/api/dashboard
+Authorization: Bearer {{token}}
+
+###
+
+### Summary only — totals, net balance
+GET {{baseUrl}}/api/dashboard/summary
+Authorization: Bearer {{token}}
+
+###
+
+### Category breakdown (default: last 3 months, all types)
+GET {{baseUrl}}/api/dashboard/categories
+Authorization: Bearer {{token}}
+
+###
+
+### Category breakdown — expenses only, last 6 months
+GET {{baseUrl}}/api/dashboard/categories?type=DEBIT&months=6
+Authorization: Bearer {{token}}
+
+###
+
+### Monthly trends — last 6 months income vs expense
+GET {{baseUrl}}/api/dashboard/trends?months=6
+Authorization: Bearer {{token}}
+
+###
+
+### Recent activity feed (last 10 transactions)
+GET {{baseUrl}}/api/dashboard/recent?limit=10
+Authorization: Bearer {{token}}
+
+###
+
+### Account-wise balance summary
+GET {{baseUrl}}/api/dashboard/accounts
+Authorization: Bearer {{token}}
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# SECTION 6 — Validation Error Tests
+# ───────────────────────────────────────────────────────────────────────────
+
+### [SHOULD FAIL 400] Missing required fields
+POST {{baseUrl}}/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "type": "CREDIT"
+}
+
+###
+
+### [SHOULD FAIL 400] Invalid transaction type
+POST {{baseUrl}}/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "amount": 1000,
+  "type": "MAYBE",
+  "category": "Test",
+  "accountId": 1,
+  "date": "2026-04-01T00:00:00.000Z"
+}
+
+###
+
+### [SHOULD FAIL 400] Negative amount
+POST {{baseUrl}}/api/transactions
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "amount": -500,
+  "type": "CREDIT",
+  "category": "Test",
+  "accountId": 1,
+  "date": "2026-04-01T00:00:00.000Z"
+}
+
+###
+
+### [SHOULD FAIL 401] No token provided
+GET {{baseUrl}}/api/accounts
+
+###
+
+### [SHOULD FAIL 403] Expired or invalid token
+GET {{baseUrl}}/api/accounts
+Authorization: Bearer this.is.not.a.valid.token
+
+###
+
+### [SHOULD FAIL 404] Non-existent route
+GET {{baseUrl}}/api/nonexistent
